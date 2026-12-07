@@ -1,0 +1,6 @@
+{
+  "name": "InteractUp",
+  "description": "India's 100% free student leadership, public speaking, mental wellness, and startup community platform.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

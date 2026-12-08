@@ -86,7 +86,7 @@ function XrayTelemetryMonitor() {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 10 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="pointer-events-none fixed inset-x-3 top-[72px] z-[61] sm:inset-x-auto sm:bottom-5 sm:left-5 sm:top-auto sm:max-w-[540px]"
+      className="pointer-events-none fixed inset-x-3 top-[72px] z-30 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:top-auto sm:max-w-[540px]"
     >
       <div className="pointer-events-auto flex flex-col gap-1.5 rounded-xl border border-cyan-500/45 bg-white/92 px-3 py-2 font-mono-tabular text-[10px] leading-tight text-slate-800 shadow-[0_14px_34px_-12px_rgba(6,182,212,0.35)] backdrop-blur-xl dark:border-cyan-400/45 dark:bg-[#070B14]/92 dark:text-cyan-100 dark:shadow-[0_18px_40px_-12px_rgba(6,182,212,0.45)]">
         {/* Top Row: Active Blueprint Badge + Exit Toggle */}
@@ -173,7 +173,7 @@ export function XrayBlueprintOverlay() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="pointer-events-none fixed inset-0 z-[52] overflow-hidden"
+            className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
           >
             {/* 24px Precision Cyan Grid */}
             <div className="xray-grid-overlay absolute inset-0 opacity-65 dark:opacity-75" />

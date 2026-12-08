@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Compass, MapPin, Navigation } from 'lucide-react';
 import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
+import { useSecondaryWebGLSlot } from '@/hooks/use-secondary-webgl-slot';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
 import { XrayNodeTag } from '@/components/ui/XrayNodeTag';
 import { isWebGLAvailable } from '@/lib/webgl-support';
@@ -104,7 +105,8 @@ function DelhiHubCanvas({
           hoveredIdRef.current = payload ? payload.id : null;
           setIsHoveringPin(Boolean(payload));
           onHoverChangeRef.current(payload);
-        }
+        },
+        () => setRuntimeFailed(true)
       );
       controllerRef.current = controller;
       if (xrayMode) {
@@ -238,6 +240,8 @@ function DelhiHubCanvas({
 
 export function DelhiHubWireframe3D() {
   const prefersReducedMotion = useSafeReducedMotion();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const slotActive = useSecondaryWebGLSlot('delhi-hub', stageRef);
   const [activeId, setActiveId] = useState<DelhiHubLandmark['id']>('india-gate');
   const [hoverPayload, setHoverPayload] = useState<LandmarkHoverPayload | null>(
     null
@@ -262,7 +266,7 @@ export function DelhiHubWireframe3D() {
       </div>
 
       {/* 3D WebGL Topographic Stage (zero backdrop-filter over canvas) */}
-      <div className="relative h-64 w-full sm:h-72 lg:h-80">
+      <div ref={stageRef} className="relative h-64 w-full sm:h-72 lg:h-80">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_52%,rgba(245,158,11,0.14),rgba(99,102,241,0.06)_50%,transparent_78%)]"
@@ -273,12 +277,16 @@ export function DelhiHubWireframe3D() {
         />
 
         <DelhiHubErrorBoundary fallback={<DelhiTopographyCssFallback />}>
-          <DelhiHubCanvas
-            activeLandmarkId={activeId}
-            reducedMotion={prefersReducedMotion}
-            onHoverChange={setHoverPayload}
-            onSelectLandmark={setActiveId}
-          />
+          {slotActive ? (
+            <DelhiHubCanvas
+              activeLandmarkId={activeId}
+              reducedMotion={prefersReducedMotion}
+              onHoverChange={setHoverPayload}
+              onSelectLandmark={setActiveId}
+            />
+          ) : (
+            <DelhiTopographyCssFallback />
+          )}
         </DelhiHubErrorBoundary>
 
         {/* Crisp Floating HUD Tooltip driven by Three.js Raycaster (no backdrop-filter) */}

@@ -75,7 +75,7 @@ export function NeuralIntentBar({
     return (
       <div
         aria-label="Neural Intent OS Dock"
-        className="pointer-events-none fixed bottom-5 left-1/2 z-[55] hidden -translate-x-1/2 flex-col items-center xl:flex"
+        className="pointer-events-none fixed bottom-5 left-1/2 z-30 hidden -translate-x-1/2 flex-col items-center xl:flex"
       >
         <AnimatePresence mode="wait" initial={false}>
           {dockCollapsed ? (
@@ -205,7 +205,7 @@ export function NeuralIntentBar({
   return (
     <section
       aria-label="Neural Intent Persona Selector"
-      className="relative z-20 mx-auto -mt-4 mb-10 max-w-7xl px-4 sm:px-6 lg:px-8 xl:hidden"
+      className="relative z-10 mx-auto -mt-4 mb-10 max-w-7xl px-4 sm:px-6 lg:px-8 xl:hidden"
     >
       <div
         {...glassHandlers}

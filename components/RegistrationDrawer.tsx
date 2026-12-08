@@ -16,6 +16,7 @@ import {
 } from '@/lib/interactup-data';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useSpecularGlass } from '@/hooks/use-specular-glass';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface RegistrationDrawerProps {
   target: RegistrationTarget | null;
@@ -39,6 +40,8 @@ function RegistrationDrawerContent({
   const [copied, setCopied] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -323,7 +326,7 @@ export function RegistrationDrawer({
     <AnimatePresence>
       {target && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center sm:items-stretch sm:justify-end"
+          className="fixed inset-0 z-50 flex items-center justify-center sm:items-stretch sm:justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="registration-drawer-title"

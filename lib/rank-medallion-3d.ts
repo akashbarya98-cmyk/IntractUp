@@ -348,7 +348,8 @@ export function mountRankMedallion3D(
   initialTier: MedallionTierKind,
   initialTheme: ThemeMode,
   initialPaused: boolean,
-  initialReducedMotion: boolean
+  initialReducedMotion: boolean,
+  onContextLost?: () => void
 ): RankMedallionController {
   const initialWidth = Math.max(container.clientWidth || 300, 140);
   const initialHeight = Math.max(container.clientHeight || 260, 140);
@@ -363,6 +364,7 @@ export function mountRankMedallion3D(
       (probeCanvas.getContext('webgl') as WebGLRenderingContext | null);
     if (probeGl) {
       isSoftwareGl = detectSoftwareGl(probeGl);
+      probeGl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   } catch {
     isSoftwareGl = false;
@@ -385,6 +387,22 @@ export function mountRankMedallion3D(
   renderer.domElement.style.display = 'block';
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.appendChild(renderer.domElement);
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (disposed) return;
+    isVisible = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    onContextLost?.();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   const scene = new THREE.Scene();
   const bgColor = new THREE.Color(
@@ -723,7 +741,7 @@ export function mountRankMedallion3D(
     elapsed += dt;
 
     const morphLerp = 1 - Math.pow(1 - 0.1, dt * 60);
-    const motionScale = reducedMotion ? 0.18 : 1.0;
+    const motionScale = reducedMotion ? 0.0 : 1.0;
 
     // 1. Smoothly Morph PBR Material Finish Across Bronze / Silver / Gold Tiers
     _targetCol.setHex(targetTheme === 'dark' ? 0x0b0b13 : 0xf4f6fb);
@@ -939,10 +957,19 @@ export function mountRankMedallion3D(
       disposed = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (timeoutId !== null) window.clearTimeout(timeoutId);
+      renderer.domElement.removeEventListener(
+        'webglcontextlost',
+        handleContextLost
+      );
 
       disposables.forEach((d) => d.dispose());
       envTarget.dispose();
       if (composer) composer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context is already lost
+      }
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

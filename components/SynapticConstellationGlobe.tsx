@@ -12,6 +12,7 @@ import {
 import { useTheme } from '@/components/ThemeProvider';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
 import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
+import { useSecondaryWebGLSlot } from '@/hooks/use-secondary-webgl-slot';
 import { isWebGLAvailable } from '@/lib/webgl-support';
 import { RegistrationTarget } from '@/lib/interactup-data';
 import { SpatialCornerBrackets } from '@/components/ui/SpatialCornerBrackets';
@@ -136,6 +137,11 @@ export function SynapticConstellationGlobe({
     getServerSnapshot
   );
   const [runtimeFailed, setRuntimeFailed] = useState(false);
+  const slotActive = useSecondaryWebGLSlot(
+    'synaptic-globe',
+    viewportRef,
+    webglSupported && !runtimeFailed
+  );
   const [activeFilter, setActiveFilter] = useState<PeerArchetypeId | 'all'>('all');
   const [hudState, setHudState] = useState<ProjectedNodeHud | null>(null);
   const [selectedNode, setSelectedNode] = useState<ConstellationNodeData>(
@@ -147,7 +153,7 @@ export function SynapticConstellationGlobe({
   });
 
   useEffect(() => {
-    if (!webglSupported || runtimeFailed) return;
+    if (!webglSupported || runtimeFailed || !slotActive) return;
     const mountEl = canvasMountRef.current;
     const outerEl = viewportRef.current;
     if (!mountEl || !outerEl) return;
@@ -164,8 +170,14 @@ export function SynapticConstellationGlobe({
           playClick();
           setSelectedNode(node);
         },
+        onContextLost: () => {
+          setRuntimeFailed(true);
+        },
       });
       controllerRef.current = controller;
+      if (activeFilter !== 'all') {
+        controller.setFilterArchetype(activeFilter);
+      }
       if (xrayMode) {
         controller.setXrayMode(true);
       }
@@ -207,9 +219,9 @@ export function SynapticConstellationGlobe({
       controller?.dispose();
       controllerRef.current = null;
     };
-    // Mount WebGL scene once when support is confirmed; theme/motion synced below
+    // Mount WebGL scene lazily when visible and granted the secondary WebGL slot; theme/motion synced below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglSupported, runtimeFailed]);
+  }, [webglSupported, runtimeFailed, slotActive]);
 
   useEffect(() => {
     controllerRef.current?.setTheme(theme);
@@ -327,7 +339,7 @@ export function SynapticConstellationGlobe({
             />
           }
         >
-          {webglSupported && !runtimeFailed ? (
+          {webglSupported && !runtimeFailed && slotActive ? (
             <div
               ref={canvasMountRef}
               aria-label="Interactive 3D synaptic peer constellation globe"
@@ -361,7 +373,7 @@ export function SynapticConstellationGlobe({
         />
 
         {/* Dynamic Floating HUD Label tracking Hovered / Selected 3D Node (Solid opaque surface, zero backdrop-filter) */}
-        {webglSupported && !runtimeFailed && hudState && (
+        {webglSupported && !runtimeFailed && slotActive && hudState && (
           <div
             style={{
               transform: `translate3d(${clampedX}px, ${clampedY}px, 0)`,

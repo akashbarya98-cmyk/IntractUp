@@ -634,7 +634,8 @@ export function mountDelhiHubWireframe(
   container: HTMLElement,
   initialLandmarkId: DelhiHubLandmark['id'],
   initialReducedMotion: boolean,
-  onHoverChange?: (hover: LandmarkHoverPayload | null) => void
+  onHoverChange?: (hover: LandmarkHoverPayload | null) => void,
+  onContextLost?: () => void
 ): DelhiHubController {
   const disposablesGeo: THREE.BufferGeometry[] = [];
   const disposablesMat: THREE.Material[] = [];
@@ -673,6 +674,18 @@ export function mountDelhiHubWireframe(
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.display = 'block';
   container.appendChild(renderer.domElement);
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (disposed) return;
+    isVisible = false;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    onContextLost?.();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   // Procedural studio environment for crisp architectural glass reflections
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -1077,7 +1090,7 @@ export function mountDelhiHubWireframe(
 
     const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
     lastTimestamp = now;
-    elapsed += reducedMotion ? dt * 0.25 : dt;
+    elapsed += reducedMotion ? 0 : dt;
 
     // Smooth inertia + gentle showcase turntable orbit
     if (!reducedMotion && !hasActiveHoverPointer) {
@@ -1090,9 +1103,10 @@ export function mountDelhiHubWireframe(
     currentYaw += (targetYaw - currentYaw) * smooth;
     currentPitch += (targetPitch - currentPitch) * smooth;
 
-    stageRoot.rotation.y = currentYaw + pointerX * 0.14;
+    const parallaxFactor = reducedMotion ? 0 : 1;
+    stageRoot.rotation.y = currentYaw + pointerX * 0.14 * parallaxFactor;
     stageRoot.rotation.x = THREE.MathUtils.clamp(
-      currentPitch + pointerY * 0.08,
+      currentPitch + pointerY * 0.08 * parallaxFactor,
       -0.22,
       0.22
     );
@@ -1243,6 +1257,10 @@ export function mountDelhiHubWireframe(
       if (rafId) {
         window.cancelAnimationFrame(rafId);
       }
+      renderer.domElement.removeEventListener(
+        'webglcontextlost',
+        handleContextLost
+      );
       if (gl2Ctx && pendingSync) {
         gl2Ctx.deleteSync(pendingSync);
         pendingSync = null;
@@ -1252,6 +1270,11 @@ export function mountDelhiHubWireframe(
       envTarget.dispose();
       pmremGenerator.dispose();
       composer?.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context is already lost
+      }
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);

@@ -17,6 +17,7 @@ import {
 } from '@/lib/immersion-data';
 import { buildWhatsAppHref } from '@/lib/interactup-data';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface ProposalModalProps {
   open: boolean;
@@ -55,6 +56,8 @@ function ProposalModalBody({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -363,7 +366,7 @@ export function ProposalModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="proposal-modal-title"

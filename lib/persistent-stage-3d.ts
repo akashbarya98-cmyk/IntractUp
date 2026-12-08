@@ -678,7 +678,8 @@ export function mountPersistentStage3D(
   initialViewMode: StageViewMode,
   initialReducedMotion: boolean,
   initialQuality: StageQualityMode = 'ultra',
-  initialIntent: NeuralIntentId = 'builder'
+  initialIntent: NeuralIntentId = 'builder',
+  onContextLost?: () => void
 ): PersistentStageController {
   const initialWidth = Math.max(
     container.clientWidth || window.innerWidth || 1280,
@@ -698,6 +699,7 @@ export function mountPersistentStage3D(
       (probeCanvas.getContext('webgl') as WebGLRenderingContext | null);
     if (probeGl) {
       isSoftwareGl = detectSoftwareGl(probeGl);
+      probeGl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   } catch {
     isSoftwareGl = false;
@@ -729,6 +731,22 @@ export function mountPersistentStage3D(
   renderer.domElement.style.display = 'block';
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.appendChild(renderer.domElement);
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (disposed) return;
+    isDocVisible = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    onContextLost?.();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   // 2. Scene, FogExp2 & Procedural Studio HDRI Environment (RoomEnvironment + PMREM)
   const scene = new THREE.Scene();
@@ -1290,12 +1308,14 @@ export function mountPersistentStage3D(
     const now = performance.now();
     const delta = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    elapsed += delta;
+    if (!reducedMotion) {
+      elapsed += delta;
+    }
 
     // Framerate-independent exponential damping
     const dampFactor = 1 - Math.pow(1 - 0.08, delta * 60);
     const themeLerp = 1 - Math.pow(1 - 0.09, delta * 60);
-    const motionScale = reducedMotion ? 0.14 : 1.0;
+    const motionScale = reducedMotion ? 0.0 : 1.0;
 
     smoothScroll += (targetScroll - smoothScroll) * dampFactor;
     const clampedScroll = Math.max(0, Math.min(1, smoothScroll));
@@ -1442,7 +1462,7 @@ export function mountPersistentStage3D(
     }
 
     // Spawn expanding chromatic ripple impulses along cursor movement trajectory
-    if (hasReceivedPointer) {
+    if (hasReceivedPointer && !reducedMotion) {
       const distSinceLast = Math.hypot(mouseUvX - lastTrailX, mouseUvY - lastTrailY);
       const timeSinceLast = elapsed - lastTrailTime;
       if (distSinceLast > 0.032 || (instSpeed > 0.14 && timeSinceLast > 0.11)) {
@@ -1458,8 +1478,13 @@ export function mountPersistentStage3D(
 
     plasmaBackdropMat.uniforms.uTime.value = elapsed;
     plasmaBackdropMat.uniforms.uMouse.value.set(mouseUvX, mouseUvY);
-    plasmaBackdropMat.uniforms.uVelocity.value.set(smoothPlasmaVelX, smoothPlasmaVelY);
-    plasmaBackdropMat.uniforms.uSpeed.value = smoothPlasmaSpeed + warpEnergy * 0.65;
+    plasmaBackdropMat.uniforms.uVelocity.value.set(
+      reducedMotion ? 0 : smoothPlasmaVelX,
+      reducedMotion ? 0 : smoothPlasmaVelY
+    );
+    plasmaBackdropMat.uniforms.uSpeed.value = reducedMotion
+      ? 0.0
+      : smoothPlasmaSpeed + warpEnergy * 0.65;
     plasmaBackdropMat.uniforms.uBgColor.value.copy(bgColor);
 
     _targetColor.setHex(targetPalette.plasmaPrimary);
@@ -1714,7 +1739,7 @@ export function mountPersistentStage3D(
       const safeH = Math.max(240, Math.floor(height));
       camera.aspect = safeW / safeH;
       baseFov = safeW / safeH < 0.85 ? 50 : 42;
-      camera.fov = baseFov + warpEnergy * 11.5 * (reducedMotion ? 0.14 : 1.0);
+      camera.fov = baseFov + warpEnergy * 11.5 * (reducedMotion ? 0.0 : 1.0);
       camera.updateProjectionMatrix();
       renderer.setSize(safeW, safeH, false);
       plasmaBackdropMat.uniforms.uResolution.value.set(safeW, safeH);
@@ -1729,11 +1754,20 @@ export function mountPersistentStage3D(
       disposed = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (timeoutId !== null) window.clearTimeout(timeoutId);
+      renderer.domElement.removeEventListener(
+        'webglcontextlost',
+        handleContextLost
+      );
 
       disposables.forEach((item) => item.dispose());
       envRenderTarget.dispose();
       if (composer) {
         composer.dispose();
+      }
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context is already lost
       }
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

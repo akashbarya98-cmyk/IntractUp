@@ -64,7 +64,7 @@ export function ScrambleText({
       const length = targetText.length;
 
       const step = (now: number) => {
-        const elapsed = now - startTime;
+        const elapsed = Math.max(0, now - startTime);
         const progress = Math.min(1, elapsed / duration);
         // Smooth ease-out so the final characters snap briskly into place
         const eased = 1 - Math.pow(1 - progress, 2);
@@ -76,6 +76,7 @@ export function ScrambleText({
           return;
         }
 
+        const poolLen = GLYPH_POOL.length;
         let next = '';
         for (let i = 0; i < length; i++) {
           const ch = targetText[i];
@@ -88,12 +89,11 @@ export function ScrambleText({
           ) {
             next += ch;
           } else {
-            const idx = Math.floor(
-              ((elapsed * 0.08 + i * 7.3) % GLYPH_POOL.length +
-                Math.random() * 5) %
-                GLYPH_POOL.length
+            const rawIdx = Math.floor(
+              elapsed * 0.08 + i * 7.3 + Math.random() * 5
             );
-            const glyph = GLYPH_POOL[idx];
+            const idx = ((rawIdx % poolLen) + poolLen) % poolLen;
+            const glyph = GLYPH_POOL[idx] ?? 'X';
             next +=
               ch === ch.toLowerCase() && ch !== ch.toUpperCase()
                 ? glyph.toLowerCase()

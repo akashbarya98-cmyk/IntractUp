@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import {
   AnimatePresence,
@@ -81,14 +81,114 @@ const CELEBRATION_SPARKS = Array.from({ length: 18 }, (_, i) => {
   };
 });
 
+interface PersistedStreakState {
+  rankIndex: number;
+  currentStreak: number;
+  totalWins: number;
+  pausedOnLoss: boolean;
+  recipientName: string;
+}
+
+const STREAK_STORAGE_KEY = 'interactup-streak-arena-v1';
+const STREAK_CHANGE_EVENT = 'interactup-streak-arena-change';
+
+const DEFAULT_STREAK_STATE: PersistedStreakState = {
+  rankIndex: 2, // Start at Bronze 1 so user immediately sees rich progress
+  currentStreak: 2,
+  totalWins: 2,
+  pausedOnLoss: false,
+  recipientName: 'Aarav Sharma',
+};
+
+function readRawStreakStore(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(STREAK_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStreakStore(state: PersistedStreakState) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage access failures
+  }
+  window.dispatchEvent(new Event(STREAK_CHANGE_EVENT));
+}
+
+function subscribeStreakStore(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STREAK_STORAGE_KEY) onStoreChange();
+  };
+  window.addEventListener(STREAK_CHANGE_EVENT, onStoreChange);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(STREAK_CHANGE_EVENT, onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getServerStreakSnapshot(): string | null {
+  return null;
+}
+
+function parseStreakState(raw: string | null): PersistedStreakState {
+  if (!raw) return DEFAULT_STREAK_STATE;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedStreakState>;
+    const rankIndex =
+      typeof parsed.rankIndex === 'number' &&
+      Number.isInteger(parsed.rankIndex) &&
+      parsed.rankIndex >= 0 &&
+      parsed.rankIndex < RANK_TIERS.length
+        ? parsed.rankIndex
+        : DEFAULT_STREAK_STATE.rankIndex;
+    const currentStreak =
+      typeof parsed.currentStreak === 'number' && parsed.currentStreak >= 0
+        ? Math.floor(parsed.currentStreak)
+        : DEFAULT_STREAK_STATE.currentStreak;
+    const totalWins =
+      typeof parsed.totalWins === 'number' && parsed.totalWins >= 0
+        ? Math.floor(parsed.totalWins)
+        : DEFAULT_STREAK_STATE.totalWins;
+    const pausedOnLoss =
+      typeof parsed.pausedOnLoss === 'boolean'
+        ? parsed.pausedOnLoss
+        : DEFAULT_STREAK_STATE.pausedOnLoss;
+    const recipientName =
+      typeof parsed.recipientName === 'string'
+        ? parsed.recipientName.slice(0, 64)
+        : DEFAULT_STREAK_STATE.recipientName;
+    return {
+      rankIndex,
+      currentStreak,
+      totalWins,
+      pausedOnLoss,
+      recipientName,
+    };
+  } catch {
+    return DEFAULT_STREAK_STATE;
+  }
+}
+
 export function StreakArenaTab() {
   const prefersReducedMotion = useSafeReducedMotion();
   const { playClick, playRankUp } = useSpatialExperience();
-  const [rankIndex, setRankIndex] = useState(2); // Start at Bronze 1 so user immediately sees rich progress
-  const [currentStreak, setCurrentStreak] = useState(2);
-  const [totalWins, setTotalWins] = useState(2);
-  const [pausedOnLoss, setPausedOnLoss] = useState(false);
-  const [recipientName, setRecipientName] = useState('Aarav Sharma');
+  const rawStoredStreak = useSyncExternalStore(
+    subscribeStreakStore,
+    readRawStreakStore,
+    getServerStreakSnapshot
+  );
+  const persisted = useMemo(
+    () => parseStreakState(rawStoredStreak),
+    [rawStoredStreak]
+  );
+  const { rankIndex, currentStreak, totalWins, pausedOnLoss, recipientName } =
+    persisted;
   const [copiedId, setCopiedId] = useState(false);
   const [isCardHovered, setIsCardHovered] = useState(false);
   const [goldBurstId, setGoldBurstId] = useState<number | null>(null);
@@ -175,9 +275,13 @@ export function StreakArenaTab() {
 
     playRankUp();
 
-    setTotalWins(nextWins);
-    setCurrentStreak(nextStreak);
-    setPausedOnLoss(false);
+    writeStreakStore({
+      rankIndex: nextRank,
+      currentStreak: nextStreak,
+      totalWins: nextWins,
+      pausedOnLoss: false,
+      recipientName,
+    });
     setPromotionSignal((n) => n + 1);
 
     if (nextRank === RANK_TIERS.length - 1) {
@@ -191,7 +295,6 @@ export function StreakArenaTab() {
         `Already at maximum tier! Your Laureate credential ID stays active and verifiable on LinkedIn.`
       );
     } else {
-      setRankIndex(nextRank);
       pushActivity(
         'win',
         `Promoted to ${nextTier.name} (${nextTier.title})`,
@@ -205,8 +308,13 @@ export function StreakArenaTab() {
 
   const handleLoseMatch = () => {
     playClick();
-    setCurrentStreak(0);
-    setPausedOnLoss(true);
+    writeStreakStore({
+      rankIndex,
+      currentStreak: 0,
+      totalWins,
+      pausedOnLoss: true,
+      recipientName,
+    });
     setShieldSignal((n) => n + 1);
     pushActivity(
       'loss',
@@ -217,10 +325,13 @@ export function StreakArenaTab() {
 
   const handleReset = () => {
     playClick();
-    setRankIndex(0);
-    setCurrentStreak(0);
-    setTotalWins(0);
-    setPausedOnLoss(false);
+    writeStreakStore({
+      rankIndex: 0,
+      currentStreak: 0,
+      totalWins: 0,
+      pausedOnLoss: false,
+      recipientName,
+    });
     setGoldBurstId(null);
     pushActivity(
       'reset',
@@ -494,8 +605,13 @@ export function StreakArenaTab() {
                   type="button"
                   onClick={() => {
                     playClick();
-                    setRankIndex(idx);
-                    setPausedOnLoss(false);
+                    writeStreakStore({
+                      rankIndex: idx,
+                      currentStreak,
+                      totalWins,
+                      pausedOnLoss: false,
+                      recipientName,
+                    });
                     pushActivity(
                       'win',
                       `Previewing ${tier.name} Tier`,
@@ -771,7 +887,15 @@ export function StreakArenaTab() {
                   id="cert-recipient-name"
                   type="text"
                   value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
+                  onChange={(e) =>
+                    writeStreakStore({
+                      rankIndex,
+                      currentStreak,
+                      totalWins,
+                      pausedOnLoss,
+                      recipientName: e.target.value,
+                    })
+                  }
                   className="font-display mt-1 block w-full border-b border-white/15 bg-transparent pb-1.5 text-2xl font-extrabold leading-[1.08] tracking-[-0.03em] text-white focus:border-[#06B6D4] focus:outline-none sm:text-3xl"
                 />
               </div>

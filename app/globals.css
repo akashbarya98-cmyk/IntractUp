@@ -792,6 +792,35 @@ html.dark.xray-blueprint .monolith-slab {
     0 22px 48px -22px rgba(6, 182, 212, 0.35);
 }
 
+/* Accessible Keyboard Focus Baseline (Light & Dark Modes) */
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role='button'],
+  [tabindex]:not([tabindex='-1'])
+):focus-visible {
+  outline: 2px solid #0891b2;
+  outline-offset: 2px;
+}
+
+.dark
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role='button'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+  outline-color: #22d3ee;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

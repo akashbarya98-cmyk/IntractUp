@@ -92,6 +92,47 @@ function subscribeAutoQualityEnv(onStoreChange: () => void): () => void {
   };
 }
 
+const QUALITY_STORAGE_KEY = 'interactup-quality-3d';
+const QUALITY_CHANGE_EVENT = 'interactup-quality-change';
+
+function readStoredQuality3D(): Quality3DMode | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (raw === 'ultra' || raw === 'lite') return raw;
+  } catch {
+    // Ignore storage access errors (private mode / iframe sandbox)
+  }
+  return null;
+}
+
+function writeStoredQuality3D(mode: Quality3DMode) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(QUALITY_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage access errors
+  }
+  window.dispatchEvent(new Event(QUALITY_CHANGE_EVENT));
+}
+
+function subscribeStoredQuality3D(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return NOOP;
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === QUALITY_STORAGE_KEY) onStoreChange();
+  };
+  window.addEventListener(QUALITY_CHANGE_EVENT, onStoreChange);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(QUALITY_CHANGE_EVENT, onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getServerStoredQuality(): Quality3DMode | null {
+  return null;
+}
+
 function getServerAutoQuality(): Quality3DMode {
   return 'ultra';
 }
@@ -119,8 +160,11 @@ export function SpatialExperienceProvider({
     detectAutoQuality3D,
     getServerAutoQuality
   );
-  const [manualQualityOverride, setManualQualityOverride] =
-    useState<Quality3DMode | null>(null);
+  const manualQualityOverride = useSyncExternalStore(
+    subscribeStoredQuality3D,
+    readStoredQuality3D,
+    getServerStoredQuality
+  );
 
   const quality3D: Quality3DMode = manualQualityOverride ?? autoQuality;
   const isAutoLite = manualQualityOverride === null && autoQuality === 'lite';
@@ -162,17 +206,15 @@ export function SpatialExperienceProvider({
   );
 
   const setQuality3D = useCallback((mode: Quality3DMode) => {
-    setManualQualityOverride(mode);
+    writeStoredQuality3D(mode);
     if (audioEnabledRef.current) {
       playGlassyClick();
     }
   }, []);
 
   const toggleQuality3D = useCallback(() => {
-    setManualQualityOverride((prev) => {
-      const current = prev ?? detectAutoQuality3D();
-      return current === 'ultra' ? 'lite' : 'ultra';
-    });
+    const current = readStoredQuality3D() ?? detectAutoQuality3D();
+    writeStoredQuality3D(current === 'ultra' ? 'lite' : 'ultra');
     if (audioEnabledRef.current) {
       playGlassyClick();
     }

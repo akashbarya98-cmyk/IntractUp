@@ -314,7 +314,7 @@ export function LinkedInBuilderTab() {
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.18 }}
             role="status"
-            className="fixed bottom-6 right-6 z-[80] flex items-center gap-2 rounded-full border border-emerald-500/40 bg-slate-950 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl dark:bg-[#14141F]"
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-emerald-500/40 bg-slate-950 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl dark:bg-[#14141F]"
           >
             <Check className="h-4 w-4 text-emerald-400" />
             <span>Copied! Ready to paste on LinkedIn</span>

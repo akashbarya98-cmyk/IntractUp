@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ActiveViewMode, Navbar } from '@/components/Navbar';
@@ -62,6 +62,54 @@ const UniversityImmersionView = dynamic(
   }
 );
 
+const VIEW_HASH_EVENT = 'interactup-view-hash';
+
+function readViewModeFromHash(): ActiveViewMode {
+  if (typeof window === 'undefined') return 'community';
+  const hash = window.location.hash.toLowerCase();
+  if (hash === '#immersion' || hash.startsWith('#immersion-')) {
+    return 'immersion';
+  }
+  return 'community';
+}
+
+function subscribeViewModeHash(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('hashchange', onStoreChange);
+  window.addEventListener('popstate', onStoreChange);
+  window.addEventListener(VIEW_HASH_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('hashchange', onStoreChange);
+    window.removeEventListener('popstate', onStoreChange);
+    window.removeEventListener(VIEW_HASH_EVENT, onStoreChange);
+  };
+}
+
+function getServerViewMode(): ActiveViewMode {
+  return 'community';
+}
+
+function pushViewModeHash(mode: ActiveViewMode, sectionId?: string) {
+  if (typeof window === 'undefined') return;
+  const targetHash =
+    mode === 'immersion'
+      ? sectionId && sectionId.startsWith('immersion')
+        ? `#${sectionId}`
+        : '#immersion'
+      : sectionId
+        ? `#${sectionId}`
+        : '#home';
+
+  if (window.location.hash !== targetHash) {
+    try {
+      window.history.pushState({ viewMode: mode }, '', targetHash);
+    } catch {
+      window.location.hash = targetHash;
+    }
+  }
+  window.dispatchEvent(new Event(VIEW_HASH_EVENT));
+}
+
 function InteractUpShellContent() {
   const prefersReducedMotion = useSafeReducedMotion();
   const {
@@ -71,12 +119,45 @@ function InteractUpShellContent() {
     triggerWarpPulse,
   } = useSpatialExperience();
   const lastStudentIntentRef = useRef<NeuralIntentId>('builder');
-  const [viewMode, setViewMode] = useState<ActiveViewMode>('community');
+  const viewMode = useSyncExternalStore(
+    subscribeViewModeHash,
+    readViewModeFromHash,
+    getServerViewMode
+  );
+  const prevViewModeRef = useRef<ActiveViewMode>(viewMode);
   const [studioTab, setStudioTab] = useState<StudioTabId>('speaker-booth');
   const [registrationTarget, setRegistrationTarget] =
     useState<RegistrationTarget | null>(null);
   const [teamLoginOpen, setTeamLoginOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+
+  // Sync Neural Intent & portal feedback when browser Back/Forward or direct #immersion URL changes viewMode
+  useEffect(() => {
+    const syncFromBrowserNavigation = () => {
+      const nextMode = readViewModeFromHash();
+      if (nextMode !== prevViewModeRef.current) {
+        prevViewModeRef.current = nextMode;
+        triggerWarpPulse();
+        playPortalSweep(nextMode);
+        setNeuralIntent(
+          nextMode === 'immersion' ? 'dean' : lastStudentIntentRef.current
+        );
+      }
+    };
+
+    // Handle initial deep link to #immersion cleanly
+    if (readViewModeFromHash() === 'immersion') {
+      prevViewModeRef.current = 'immersion';
+      queueMicrotask(() => setNeuralIntent('dean'));
+    }
+
+    window.addEventListener('popstate', syncFromBrowserNavigation);
+    window.addEventListener('hashchange', syncFromBrowserNavigation);
+    return () => {
+      window.removeEventListener('popstate', syncFromBrowserNavigation);
+      window.removeEventListener('hashchange', syncFromBrowserNavigation);
+    };
+  }, [playPortalSweep, setNeuralIntent, triggerWarpPulse]);
 
   const scrollToElementById = (sectionId: string) => {
     const el = document.getElementById(sectionId);
@@ -85,12 +166,17 @@ function InteractUpShellContent() {
     }
   };
 
+  const commitViewMode = (mode: ActiveViewMode, sectionId?: string) => {
+    prevViewModeRef.current = mode;
+    pushViewModeHash(mode, sectionId);
+  };
+
   const handleNavigateSection = (sectionId: string) => {
     if (viewMode !== 'community') {
       setNeuralIntent(lastStudentIntentRef.current);
       triggerWarpPulse();
       playPortalSweep('community');
-      setViewMode('community');
+      commitViewMode('community', sectionId);
       setTimeout(() => scrollToElementById(sectionId), 260);
     } else {
       scrollToElementById(sectionId);
@@ -112,7 +198,7 @@ function InteractUpShellContent() {
     } else {
       setNeuralIntent(lastStudentIntentRef.current);
     }
-    setViewMode(mode);
+    commitViewMode(mode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -121,7 +207,7 @@ function InteractUpShellContent() {
     if (viewMode !== 'immersion') {
       triggerWarpPulse();
       playPortalSweep('immersion');
-      setViewMode('immersion');
+      commitViewMode('immersion', targetSectionId);
       if (targetSectionId) {
         setTimeout(() => scrollToElementById(targetSectionId), 280);
       } else {
@@ -140,7 +226,7 @@ function InteractUpShellContent() {
       triggerWarpPulse();
       if (viewMode !== 'immersion') {
         playPortalSweep('immersion');
-        setViewMode('immersion');
+        commitViewMode('immersion');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         playClick();
@@ -159,7 +245,7 @@ function InteractUpShellContent() {
     if (viewMode !== 'community') {
       triggerWarpPulse();
       playPortalSweep('community');
-      setViewMode('community');
+      commitViewMode('community');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       playClick();
@@ -212,6 +298,7 @@ function InteractUpShellContent() {
             <AnimatePresence mode="wait" initial={false}>
               {viewMode === 'community' ? (
                 <motion.div
+                  id="home"
                   key="community-view"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}

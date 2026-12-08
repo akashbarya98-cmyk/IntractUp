@@ -94,7 +94,8 @@ function PersistentStageCanvas({ viewMode }: PersistentStage3DProps) {
         viewMode,
         prefersReducedMotion,
         quality3D,
-        neuralIntent
+        neuralIntent,
+        () => setRuntimeFailed(true)
       );
       controllerRef.current = controller;
       if (xrayMode) {

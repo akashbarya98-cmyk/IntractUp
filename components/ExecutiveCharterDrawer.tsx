@@ -17,6 +17,7 @@ import {
 } from '@/lib/governance-data';
 import { RegistrationTarget } from '@/lib/interactup-data';
 import { useSpecularGlass } from '@/hooks/use-specular-glass';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface ExecutiveCharterDrawerProps {
   open: boolean;
@@ -32,6 +33,8 @@ function CharterDrawerBody({
   onOpenRegistration: (target: RegistrationTarget) => void;
 }) {
   const drawerGlassHandlers = useSpecularGlass<HTMLDivElement>();
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -193,7 +196,7 @@ export function ExecutiveCharterDrawer({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center sm:items-stretch sm:justify-end"
+          className="fixed inset-0 z-50 flex items-center justify-center sm:items-stretch sm:justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="charter-drawer-title"

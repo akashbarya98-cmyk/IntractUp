@@ -36,6 +36,7 @@ import { RegistrationTarget } from '@/lib/interactup-data';
 import { SpatialCornerBrackets } from '@/components/ui/SpatialCornerBrackets';
 import { ScrambleText } from '@/components/ui/ScrambleText';
 import { useSpecularGlass } from '@/hooks/use-specular-glass';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface QuickCommandMenuProps {
   open: boolean;
@@ -626,17 +627,16 @@ export function QuickCommandMenu({
     return () => window.removeEventListener('keydown', handleGlobalKey);
   }, [open, onOpenChange, closePalette, playClick]);
 
-  // Body scroll lock & autofocus input while open
+  useBodyScrollLock(open);
+
+  // Autofocus search input while open
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 35);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.clearTimeout(focusTimer);
     };
   }, [open]);
@@ -740,7 +740,7 @@ export function QuickCommandMenu({
       {/* Bottom-Right Floating Spatial Dock: Opt-in Spatial Audio Pill + Floating Glass Orb Trigger */}
       <div
         aria-label="Spatial Mission Controls"
-        className="fixed bottom-4 right-4 z-[60] flex items-center gap-2.5 sm:bottom-5 sm:right-5"
+        className="fixed bottom-4 right-4 z-30 flex items-center gap-2.5 sm:bottom-5 sm:right-5"
       >
         {/* Opt-in Procedural Spatial Audio Pill (Default OFF) */}
         <button
@@ -835,7 +835,7 @@ export function QuickCommandMenu({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={closePalette}
-            className="fixed inset-0 z-[90] flex items-start justify-center bg-slate-950/65 px-3 pt-[6vh] backdrop-blur-md sm:px-6 sm:pt-[10vh]"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/65 px-3 pt-[6vh] backdrop-blur-md sm:px-6 sm:pt-[10vh]"
           >
             <motion.div
               {...modalGlassHandlers}

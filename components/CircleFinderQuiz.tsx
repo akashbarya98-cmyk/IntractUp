@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ScrambleText } from '@/components/ui/ScrambleText';
 import { XrayNodeTag } from '@/components/ui/XrayNodeTag';
@@ -122,54 +122,155 @@ const STEP_META = [
   },
 ];
 
+interface PersistedQuizState {
+  step: number;
+  profile: ProfileId | null;
+  priority: PriorityId | null;
+  commitment: CommitmentId | null;
+}
+
+const QUIZ_STORAGE_KEY = 'interactup-circle-quiz-v1';
+const QUIZ_CHANGE_EVENT = 'interactup-circle-quiz-change';
+
+const DEFAULT_QUIZ_STATE: PersistedQuizState = {
+  step: 0,
+  profile: null,
+  priority: null,
+  commitment: null,
+};
+
+const VALID_PROFILES = new Set<string>(PROFILE_OPTIONS.map((o) => o.id));
+const VALID_PRIORITIES = new Set<string>(PRIORITY_OPTIONS.map((o) => o.id));
+const VALID_COMMITMENTS = new Set<string>(COMMITMENT_OPTIONS.map((o) => o.id));
+
+function readRawQuizStore(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(QUIZ_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeQuizStore(state: PersistedQuizState | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (state === null) {
+      window.localStorage.removeItem(QUIZ_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  window.dispatchEvent(new Event(QUIZ_CHANGE_EVENT));
+}
+
+function subscribeQuizStore(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === QUIZ_STORAGE_KEY) onStoreChange();
+  };
+  window.addEventListener(QUIZ_CHANGE_EVENT, onStoreChange);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(QUIZ_CHANGE_EVENT, onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getServerQuizSnapshot(): string | null {
+  return null;
+}
+
+function parseQuizState(raw: string | null): PersistedQuizState {
+  if (!raw) return DEFAULT_QUIZ_STATE;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedQuizState>;
+    const profile =
+      typeof parsed.profile === 'string' && VALID_PROFILES.has(parsed.profile)
+        ? (parsed.profile as ProfileId)
+        : null;
+    const priority =
+      typeof parsed.priority === 'string' && VALID_PRIORITIES.has(parsed.priority)
+        ? (parsed.priority as PriorityId)
+        : null;
+    const commitment =
+      typeof parsed.commitment === 'string' &&
+      VALID_COMMITMENTS.has(parsed.commitment)
+        ? (parsed.commitment as CommitmentId)
+        : null;
+
+    let step =
+      typeof parsed.step === 'number' &&
+      Number.isInteger(parsed.step) &&
+      parsed.step >= 0 &&
+      parsed.step <= 3
+        ? parsed.step
+        : 0;
+
+    if (step === 3 && (!profile || !priority || !commitment)) step = 0;
+    if (step === 2 && (!profile || !priority)) step = profile ? 1 : 0;
+    if (step === 1 && !profile) step = 0;
+
+    return { step, profile, priority, commitment };
+  } catch {
+    return DEFAULT_QUIZ_STATE;
+  }
+}
+
 export function CircleFinderQuiz({
   onOpenRegistration,
 }: CircleFinderQuizProps) {
   const { playClick, playRankUp, neuralIntent } = useSpatialExperience();
   const isWellnessFocus = neuralIntent === 'wellness';
-  const [step, setStep] = useState<number>(0); // 0, 1, 2 = steps; 3 = results
   const [direction, setDirection] = useState<number>(1);
-  const [profile, setProfile] = useState<ProfileId | null>(null);
-  const [priority, setPriority] = useState<PriorityId | null>(null);
-  const [commitment, setCommitment] = useState<CommitmentId | null>(null);
+  const rawQuiz = useSyncExternalStore(
+    subscribeQuizStore,
+    readRawQuizStore,
+    getServerQuizSnapshot
+  );
+  const { step, profile, priority, commitment } = useMemo(
+    () => parseQuizState(rawQuiz),
+    [rawQuiz]
+  );
 
   const isResults = step === 3 && profile && priority && commitment;
   const progressPercent = step === 3 ? 100 : Math.round(((step + 1) / 3) * 100);
 
   const handleSelectProfile = (id: ProfileId) => {
     playClick();
-    setProfile(id);
     setDirection(1);
-    setStep(1);
+    writeQuizStore({ step: 1, profile: id, priority, commitment });
   };
 
   const handleSelectPriority = (id: PriorityId) => {
     playClick();
-    setPriority(id);
     setDirection(1);
-    setStep(2);
+    writeQuizStore({ step: 2, profile, priority: id, commitment });
   };
 
   const handleSelectCommitment = (id: CommitmentId) => {
     playRankUp();
-    setCommitment(id);
     setDirection(1);
-    setStep(3);
+    writeQuizStore({ step: 3, profile, priority, commitment: id });
   };
 
   const handleBack = () => {
     playClick();
     setDirection(-1);
-    setStep((prev) => Math.max(0, prev - 1));
+    writeQuizStore({
+      step: Math.max(0, step - 1),
+      profile,
+      priority,
+      commitment,
+    });
   };
 
   const handleRestart = () => {
     playClick();
     setDirection(-1);
-    setProfile(null);
-    setPriority(null);
-    setCommitment(null);
-    setStep(0);
+    writeQuizStore(null);
   };
 
   const matchedData = isResults

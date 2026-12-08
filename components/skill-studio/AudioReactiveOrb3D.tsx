@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ThemeMode } from '@/components/ThemeProvider';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
+import { useSecondaryWebGLSlot } from '@/hooks/use-secondary-webgl-slot';
 import { isWebGLAvailable } from '@/lib/webgl-support';
 import {
   mountSpeakerAudioOrb,
@@ -99,7 +100,8 @@ function AudioReactiveOrbCanvas({
           getMode: () => statusRef.current,
         },
         theme,
-        reducedMotion
+        reducedMotion,
+        () => setRuntimeFailed(true)
       );
       controllerRef.current = controller;
       if (xrayMode) {
@@ -187,9 +189,12 @@ function AudioReactiveOrbCanvas({
 
 export default function AudioReactiveOrb3D(props: AudioReactiveOrb3DProps) {
   const isActive = props.status === 'recording' || props.status === 'demo';
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const slotActive = useSecondaryWebGLSlot('speaker-orb', wrapperRef);
 
   return (
     <div
+      ref={wrapperRef}
       className={`relative overflow-hidden rounded-xl border border-slate-200/90 bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9] dark:border-white/[0.07] dark:from-[#0A0A16] dark:via-[#07070F] dark:to-[#05050A] ${
         props.className ?? ''
       }`}
@@ -210,13 +215,20 @@ export default function AudioReactiveOrb3D(props: AudioReactiveOrb3DProps) {
           />
         }
       >
-        <AudioReactiveOrbCanvas
-          analyserRef={props.analyserRef}
-          statusRef={props.statusRef}
-          status={props.status}
-          theme={props.theme}
-          reducedMotion={props.reducedMotion}
-        />
+        {slotActive ? (
+          <AudioReactiveOrbCanvas
+            analyserRef={props.analyserRef}
+            statusRef={props.statusRef}
+            status={props.status}
+            theme={props.theme}
+            reducedMotion={props.reducedMotion}
+          />
+        ) : (
+          <AudioOrbCssFallback
+            isActive={isActive}
+            reducedMotion={props.reducedMotion}
+          />
+        )}
       </OrbErrorBoundary>
 
       {/* Non-blurred corner telemetry label (zero backdrop-filter over WebGL) */}

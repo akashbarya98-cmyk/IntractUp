@@ -5,6 +5,7 @@ import { Move, ShieldCheck, Sparkles } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
 import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
+import { useSecondaryWebGLSlot } from '@/hooks/use-secondary-webgl-slot';
 import { isWebGLAvailable } from '@/lib/webgl-support';
 import {
   mountRankMedallion3D,
@@ -142,7 +143,8 @@ function RankMedallionCanvas({
         tier,
         theme,
         pausedOnLoss,
-        prefersReducedMotion
+        prefersReducedMotion,
+        () => setRuntimeFailed(true)
       );
       controllerRef.current = controller;
       if (xrayMode) {
@@ -277,6 +279,8 @@ function RankMedallionCanvas({
 
 export default function RankMedallion3D(props: RankMedallion3DProps) {
   const meta = TIER_FINISH_META[props.tier];
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const slotActive = useSecondaryWebGLSlot('rank-medallion', stageRef);
 
   return (
     <div className="surface-inner flex flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-[#F4F6FB] dark:border-white/[0.08] dark:bg-[#0B0B13]">
@@ -301,7 +305,7 @@ export default function RankMedallion3D(props: RankMedallion3DProps) {
       </div>
 
       {/* 3D WebGL Machined Medallion Stage (zero backdrop-filter over canvas) */}
-      <div className="relative h-60 w-full sm:h-64">
+      <div ref={stageRef} className="relative h-60 w-full sm:h-64">
         <MedallionErrorBoundary
           fallback={
             <MedallionTouchFallback
@@ -312,15 +316,24 @@ export default function RankMedallion3D(props: RankMedallion3DProps) {
             />
           }
         >
-          <RankMedallionCanvas
-            tier={props.tier}
-            tierName={props.tierName}
-            tierCode={props.tierCode}
-            rankIndex={props.rankIndex}
-            pausedOnLoss={props.pausedOnLoss}
-            promotionSignal={props.promotionSignal}
-            shieldSignal={props.shieldSignal}
-          />
+          {slotActive ? (
+            <RankMedallionCanvas
+              tier={props.tier}
+              tierName={props.tierName}
+              tierCode={props.tierCode}
+              rankIndex={props.rankIndex}
+              pausedOnLoss={props.pausedOnLoss}
+              promotionSignal={props.promotionSignal}
+              shieldSignal={props.shieldSignal}
+            />
+          ) : (
+            <MedallionTouchFallback
+              tier={props.tier}
+              tierName={props.tierName}
+              tierCode={props.tierCode}
+              pausedOnLoss={props.pausedOnLoss}
+            />
+          )}
         </MedallionErrorBoundary>
       </div>
 

@@ -99,7 +99,8 @@ export function mountSpeakerAudioOrb(
   container: HTMLElement,
   audioSource: SpeakerOrbAudioSource,
   initialTheme: ThemeMode,
-  initialReducedMotion: boolean
+  initialReducedMotion: boolean,
+  onContextLost?: () => void
 ): SpeakerOrbController {
   const initialWidth = Math.max(container.clientWidth || 320, 120);
   const initialHeight = Math.max(container.clientHeight || 220, 120);
@@ -114,6 +115,7 @@ export function mountSpeakerAudioOrb(
       (probeCanvas.getContext('webgl') as WebGLRenderingContext | null);
     if (probeGl) {
       isSoftwareGl = detectSoftwareGl(probeGl);
+      probeGl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   } catch {
     isSoftwareGl = false;
@@ -138,6 +140,22 @@ export function mountSpeakerAudioOrb(
   renderer.domElement.style.display = 'block';
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.appendChild(renderer.domElement);
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (disposed) return;
+    isVisible = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    onContextLost?.();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   const scene = new THREE.Scene();
   const bgColor = new THREE.Color(initialSpec.bg);
@@ -518,18 +536,18 @@ export function mountSpeakerAudioOrb(
     smoothVolume += (rawVol - smoothVolume) * volLerp;
     smoothPitch += (rawPitch - smoothPitch) * (1 - Math.exp(-8 * dt));
 
-    const motionScale = reducedMotion ? 0.2 : 1.0;
+    const motionScale = reducedMotion ? 0.0 : 1.0;
 
     // Integrate Mids-driven surface wave speed cleanly without jitter
     wavePhase += dt * (0.9 + smoothMid * 4.2) * motionScale;
 
     // 1. Update GLSL Audio-Reactive Liquid Orb Shader Uniforms
-    orbMat.uniforms.uTime.value = elapsed;
+    orbMat.uniforms.uTime.value = reducedMotion ? 0 : elapsed;
     orbMat.uniforms.uWavePhase.value = wavePhase;
-    orbMat.uniforms.uBass.value = smoothBass;
-    orbMat.uniforms.uMid.value = smoothMid;
-    orbMat.uniforms.uTreble.value = smoothTreble;
-    orbMat.uniforms.uVolume.value = smoothVolume;
+    orbMat.uniforms.uBass.value = smoothBass * motionScale;
+    orbMat.uniforms.uMid.value = smoothMid * motionScale;
+    orbMat.uniforms.uTreble.value = smoothTreble * motionScale;
+    orbMat.uniforms.uVolume.value = smoothVolume * motionScale;
     orbMat.uniforms.uPitch.value = smoothPitch;
     orbMat.uniforms.uMotionScale.value = motionScale;
 
@@ -548,9 +566,9 @@ export function mountSpeakerAudioOrb(
     const tiltKick = (smoothVolume * 0.45 + spikeTilt * 0.65) * motionScale;
 
     telemetryRing1.group.rotation.x =
-      Math.PI * 0.38 + Math.sin(elapsed * 1.4) * 0.12 + tiltKick * 0.72;
+      Math.PI * 0.38 + Math.sin(elapsed * 1.4) * 0.12 * motionScale + tiltKick * 0.72;
     telemetryRing1.group.rotation.y =
-      Math.PI * 0.14 + Math.cos(elapsed * 1.1) * 0.14 - tiltKick * 0.48;
+      Math.PI * 0.14 + Math.cos(elapsed * 1.1) * 0.14 * motionScale - tiltKick * 0.48;
     telemetryRing1.group.rotation.z +=
       (0.42 + smoothMid * 1.65) * dt * motionScale;
     telemetryRing1.group.scale.setScalar(1 + smoothBass * 0.14 * motionScale);
@@ -560,9 +578,9 @@ export function mountSpeakerAudioOrb(
       spikeTilt * 0.9;
 
     telemetryRing2.group.rotation.x =
-      -Math.PI * 0.32 - Math.cos(elapsed * 1.2) * 0.14 - tiltKick * 0.68;
+      -Math.PI * 0.32 - Math.cos(elapsed * 1.2) * 0.14 * motionScale - tiltKick * 0.68;
     telemetryRing2.group.rotation.y =
-      -Math.PI * 0.24 + Math.sin(elapsed * 0.95) * 0.16 + tiltKick * 0.62;
+      -Math.PI * 0.24 + Math.sin(elapsed * 0.95) * 0.16 * motionScale + tiltKick * 0.62;
     telemetryRing2.group.rotation.z -=
       (0.32 + smoothTreble * 1.9) * dt * motionScale;
     telemetryRing2.group.scale.setScalar(1 + smoothMid * 0.12 * motionScale);
@@ -572,9 +590,9 @@ export function mountSpeakerAudioOrb(
       smoothTreble * 0.85;
 
     telemetryRing3.group.rotation.x =
-      Math.PI * 0.22 + Math.sin(elapsed * 0.85 + 1.2) * 0.16 + tiltKick * 0.54;
+      Math.PI * 0.22 + Math.sin(elapsed * 0.85 + 1.2) * 0.16 * motionScale + tiltKick * 0.54;
     telemetryRing3.group.rotation.y =
-      -Math.PI * 0.42 - Math.cos(elapsed * 1.05) * 0.12 - tiltKick * 0.75;
+      -Math.PI * 0.42 - Math.cos(elapsed * 1.05) * 0.12 * motionScale - tiltKick * 0.75;
     telemetryRing3.group.rotation.z +=
       (0.24 + smoothVolume * 1.45) * dt * motionScale;
     telemetryRing3.group.scale.setScalar(1 + smoothTreble * 0.11 * motionScale);
@@ -669,11 +687,20 @@ export function mountSpeakerAudioOrb(
       disposed = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (timeoutId !== null) window.clearTimeout(timeoutId);
+      renderer.domElement.removeEventListener(
+        'webglcontextlost',
+        handleContextLost
+      );
 
       disposables.forEach((d) => d.dispose());
       envTarget.dispose();
       if (composer) {
         composer.dispose();
+      }
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context is already lost
       }
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

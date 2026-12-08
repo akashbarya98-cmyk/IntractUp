@@ -36,6 +36,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
 import { useSpecularGlass } from '@/hooks/use-specular-glass';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface LiveExperienceGalleryProps {
   onOpenRegistration: (target: RegistrationTarget) => void;
@@ -259,6 +260,8 @@ function CinemaModalContent({
   const [currentTime, setCurrentTime] = useState(0);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const cinemaGlassHandlers = useSpecularGlass<HTMLDivElement>();
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -707,7 +710,7 @@ function SpatialDeckStage({
         onPointerCancel={finishDrag}
         onPointerLeave={finishDrag}
         style={{ perspective: '1400px' }}
-        className={`relative flex h-[430px] w-full select-none items-center justify-center overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-b from-slate-100/75 via-white/60 to-slate-100/85 outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/[0.08] dark:bg-gradient-to-b dark:from-[#0C0C15]/85 dark:via-[#090910]/70 dark:to-[#0B0B14]/90 sm:h-[465px] ${
+        className={`relative isolate flex h-[430px] w-full select-none items-center justify-center overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-b from-slate-100/75 via-white/60 to-slate-100/85 outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/[0.08] dark:bg-gradient-to-b dark:from-[#0C0C15]/85 dark:via-[#090910]/70 dark:to-[#0B0B14]/90 sm:h-[465px] ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -744,7 +747,7 @@ function SpatialDeckStage({
               data-deck-nav="true"
               onClick={stepPrev}
               aria-label="Previous gallery experience"
-              className="absolute left-3 top-1/2 z-[60] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300/80 bg-white/90 text-slate-800 shadow-lg backdrop-blur-xl transition-all hover:scale-105 hover:border-[#6D28D9]/55 hover:text-[#6D28D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/15 dark:bg-[#11111B]/90 dark:text-white dark:hover:border-[#22D3EE]/60 dark:hover:text-[#67E8F9] sm:left-5"
+              className="absolute left-3 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300/80 bg-white/90 text-slate-800 shadow-lg backdrop-blur-xl transition-all hover:scale-105 hover:border-[#6D28D9]/55 hover:text-[#6D28D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/15 dark:bg-[#11111B]/90 dark:text-white dark:hover:border-[#22D3EE]/60 dark:hover:text-[#67E8F9] sm:left-5"
             >
               <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -754,7 +757,7 @@ function SpatialDeckStage({
               data-deck-nav="true"
               onClick={stepNext}
               aria-label="Next gallery experience"
-              className="absolute right-3 top-1/2 z-[60] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300/80 bg-white/90 text-slate-800 shadow-lg backdrop-blur-xl transition-all hover:scale-105 hover:border-[#6D28D9]/55 hover:text-[#6D28D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/15 dark:bg-[#11111B]/90 dark:text-white dark:hover:border-[#22D3EE]/60 dark:hover:text-[#67E8F9] sm:right-5"
+              className="absolute right-3 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300/80 bg-white/90 text-slate-800 shadow-lg backdrop-blur-xl transition-all hover:scale-105 hover:border-[#6D28D9]/55 hover:text-[#6D28D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] dark:border-white/15 dark:bg-[#11111B]/90 dark:text-white dark:hover:border-[#22D3EE]/60 dark:hover:text-[#67E8F9] sm:right-5"
             >
               <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -789,7 +792,7 @@ function SpatialDeckStage({
               absD <= 1.25
                 ? 1 - absD * 0.16
                 : Math.max(0, 0.8 - (absD - 1.25) * 0.68);
-            const zIndex = Math.round(50 - absD * 12);
+            const zIndex = Math.round(25 - absD * 6);
 
             return (
               <motion.button
@@ -1322,7 +1325,7 @@ export function LiveExperienceGallery({
       <AnimatePresence>
         {activeItem && (
           <div
-            className="fixed inset-0 z-[75] flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cinema-modal-title"

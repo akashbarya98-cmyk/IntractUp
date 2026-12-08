@@ -20,6 +20,7 @@ import {
 import { useTheme } from '@/components/ThemeProvider';
 import { useSpatialExperience } from '@/components/SpatialExperienceProvider';
 import { ScrambleText } from '@/components/ui/ScrambleText';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 export type ActiveViewMode = 'community' | 'immersion';
 
@@ -52,10 +53,10 @@ export function Navbar({
 
   const isImmersion = viewMode === 'immersion';
 
+  useBodyScrollLock(mobileOpen);
+
   useEffect(() => {
     if (!mobileOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -64,7 +65,6 @@ export function Navbar({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen]);
@@ -90,7 +90,7 @@ export function Navbar({
 
   return (
     <>
-      <header className="sticky top-3 z-50 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-3 z-40 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
           className={`surface-elevated holo-glass-border relative flex items-center justify-between gap-2 rounded-full border px-3 py-1.5 backdrop-blur-xl saturate-150 transition-colors sm:gap-3 sm:px-5 sm:py-2 ${
             isImmersion
@@ -326,7 +326,7 @@ export function Navbar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[70] flex min-h-[100dvh] flex-col bg-[#FAFAFC]/96 backdrop-blur-2xl dark:bg-[#07070A]/96 lg:hidden"
+            className="fixed inset-0 z-50 flex min-h-[100dvh] flex-col bg-[#FAFAFC]/96 backdrop-blur-2xl dark:bg-[#07070A]/96 lg:hidden"
           >
             {/* Subtle Ambient Drawer Glow */}
             <div

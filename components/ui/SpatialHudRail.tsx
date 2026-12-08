@@ -32,9 +32,9 @@ interface SpatialHudRailProps {
 }
 
 /**
- * Desktop-only (lg:) ultra-subtle fixed left-edge 3D Depth & Sector Telemetry Rail.
+ * Wide-desktop-only (xl:) ultra-subtle fixed left-edge 3D Depth & Sector Telemetry Rail.
  * Strictly pointer-events-none and low opacity (~38-44%) to frame the Spatial OS chrome
- * without ever competing with foreground readability or interactive controls.
+ * without ever overlapping cards on 1024px-1280px laptops or competing with controls.
  */
 export function SpatialHudRail({ viewMode }: SpatialHudRailProps) {
   const { neuralIntent } = useSpatialExperience();
@@ -98,7 +98,7 @@ export function SpatialHudRail({ viewMode }: SpatialHudRailProps) {
   return (
     <aside
       aria-hidden="true"
-      className="pointer-events-none fixed left-3 top-1/2 z-30 hidden -translate-y-1/2 select-none flex-col items-start gap-3 opacity-[0.42] transition-opacity duration-300 dark:opacity-[0.44] lg:flex xl:left-4 2xl:left-6"
+      className="pointer-events-none fixed left-3 top-1/2 z-30 hidden -translate-y-1/2 select-none flex-col items-start gap-3 opacity-[0.42] transition-opacity duration-300 dark:opacity-[0.44] xl:left-4 xl:flex 2xl:left-6"
     >
       {/* Top Axis Coordinate & Active Persona Readout */}
       <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-700 dark:text-slate-300">

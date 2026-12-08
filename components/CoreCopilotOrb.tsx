@@ -314,7 +314,7 @@ export function CoreCopilotOrb({ onExecuteJump }: CoreCopilotOrbProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-x-3 bottom-[126px] z-[64] sm:inset-x-auto sm:bottom-[136px] sm:right-5 sm:w-[448px]"
+            className="fixed inset-x-3 bottom-[126px] z-50 sm:inset-x-auto sm:bottom-[136px] sm:right-5 sm:w-[448px]"
           >
             <div
               {...drawerGlassHandlers}
@@ -539,7 +539,7 @@ export function CoreCopilotOrb({ onExecuteJump }: CoreCopilotOrbProps) {
       </AnimatePresence>
 
       {/* Floating Pulsing 3D Canvas Mini-Orb Trigger (Positioned cleanly above Spatial Audio toggle) */}
-      <div className="fixed bottom-[70px] right-4 z-[62] sm:bottom-[76px] sm:right-5">
+      <div className="fixed bottom-[70px] right-4 z-30 sm:bottom-[76px] sm:right-5">
         <button
           type="button"
           onClick={handleToggleDrawer}

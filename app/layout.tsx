@@ -25,20 +25,28 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'InteractUp — Student Leadership, Public Speaking & Wellness Community',
+  title:
+    'InteractUp — Student Leadership, Public Speaking & University Immersion',
   description:
-    "India's 100% free student leadership, public speaking, mental wellness, and startup community platform.",
+    "India's 100% free student leadership, public speaking, mental wellness, and startup community—plus experiential University Immersion programs in New Delhi.",
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+  },
   openGraph: {
-    title: 'InteractUp — Student Leadership, Public Speaking & Wellness Community',
+    title:
+      'InteractUp — Student Leadership, Public Speaking & University Immersion',
     description:
-      "India's 100% free student leadership, public speaking, mental wellness, and startup community platform.",
+      "India's 100% free student leadership, public speaking, mental wellness, and startup community—plus experiential University Immersion programs in New Delhi.",
     type: 'website',
+    siteName: 'InteractUp',
+    locale: 'en_IN',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'InteractUp — Student Leadership, Public Speaking & Wellness Community',
+    title:
+      'InteractUp — Student Leadership, Public Speaking & University Immersion',
     description:
-      "India's 100% free student leadership, public speaking, mental wellness, and startup community platform.",
+      "India's 100% free student leadership, public speaking, mental wellness, and startup community—plus experiential University Immersion programs in New Delhi.",
   },
 };
 
@@ -62,7 +70,7 @@ export default function RootLayout({
         {/* Ultra-subtle fixed editorial fractal grain overlay */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[100] opacity-[0.03]"
+          className="pointer-events-none fixed inset-0 z-50 opacity-[0.03]"
         >
           <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
             <filter id="interactup-editorial-grain">

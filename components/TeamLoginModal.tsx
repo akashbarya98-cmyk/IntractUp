@@ -15,6 +15,7 @@ import {
 import { CORE_COMMITTEE_MEMBERS } from '@/lib/governance-data';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useSpecularGlass } from '@/hooks/use-specular-glass';
+import { useBodyScrollLock } from '@/hooks/use-body-scroll-lock';
 
 interface TeamLoginModalProps {
   open: boolean;
@@ -42,6 +43,8 @@ function TeamLoginDialogContent({ onClose }: { onClose: () => void }) {
     title?: string;
     message: string;
   } | null>(null);
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -258,7 +261,7 @@ export function TeamLoginModal({ open, onClose }: TeamLoginModalProps) {
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="team-login-title"

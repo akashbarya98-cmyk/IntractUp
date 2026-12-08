@@ -303,6 +303,7 @@ export function mountSynapticConstellation(
     initialReducedMotion: boolean;
     onHudUpdate: (hud: ProjectedNodeHud | null) => void;
     onNodeActivate?: (node: ConstellationNodeData, connectedCount: number) => void;
+    onContextLost?: () => void;
   }
 ): SynapticConstellationController {
   const isSoftwareGl = detectSoftwareWebGL();
@@ -822,6 +823,11 @@ export function mountSynapticConstellation(
 
   const onContextLost = (e: Event) => {
     e.preventDefault();
+    if (disposed) return;
+    isVisible = false;
+    window.cancelAnimationFrame(frameId);
+    window.clearTimeout(frameId);
+    options.onContextLost?.();
   };
   domEl.addEventListener('webglcontextlost', onContextLost);
 
@@ -1130,6 +1136,11 @@ export function mountSynapticConstellation(
         p.trailMat.dispose();
       });
       envTex.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if context is already lost
+      }
       renderer.dispose();
       if (domEl.parentNode === container) {
         container.removeChild(domEl);
